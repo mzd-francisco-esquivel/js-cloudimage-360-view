@@ -50,7 +50,7 @@ import {
 import {togglePopupEvents} from './utils/hotspots/toggle-popup-events';
 
 class CI360Viewer {
-    constructor(container, fullscreen, hotspotsConfigs) {
+    constructor(container, fullscreen, hotspotsConfigs, onFirstImageLoadCallback) {
         this.container = container;
         this.movementStart = {x: 0, y: 0};
         this.isStartSpin = false;
@@ -81,6 +81,7 @@ class CI360Viewer {
         this.isStartedLoadOriginalImages = false;
         this.transitionInProgress = false;
         this.eventQueue = [];
+        this.onFirstImageLoadCallback = onFirstImageLoadCallback;
         this.init(container);
     }
 
@@ -868,6 +869,10 @@ class CI360Viewer {
         ctx.scale(this.devicePixelRatio, this.devicePixelRatio);
         this.updateContainerAndCanvasSize(image);
 
+        if (this.onFirstImageLoadCallback) {
+            this.onFirstImageLoadCallback(image);
+        }
+
         if (this.fullscreenView) {
             const {offsetX, offsetY, width, height} =
                 contain(this.canvas.width, this.canvas.height, image.width, image.height);
@@ -1045,13 +1050,6 @@ class CI360Viewer {
         const reInitView = srcPropsChanged || forceUpdate;
 
         if (reInitView) {
-
-            if (this.transitionInProgress) {
-                this.eventQueue.push({forceUpdate, viewers, hotspotConfigs});
-                return;
-            }
-            this.transitionInProgress = true;
-
             var oldContainer = container;
             var viewIndex = viewers.findIndex(function (view) {
                 return view.id === container.id;
@@ -1066,41 +1064,38 @@ class CI360Viewer {
             newContainer.style.width = "100%";
             newContainer.style.opacity = 0; // Comenzar con opacidad 0 para el fade in
             newContainer.style.zIndex = 1;  // Asegurarse de que esté encima del contenedor antiguo
-            newContainer.classList.add("fade-container");
 
             // Eliminar el innerBox del nuevo contenedor
             var innerBox = newContainer.querySelector('.cloudimage-360-inner-box');
-            if (innerBox) {
-                newContainer.removeChild(innerBox);
-            }
+            newContainer.removeChild(innerBox);
 
             // Insertar el nuevo contenedor detrás del antiguo
             oldContainer.parentNode.insertBefore(newContainer, oldContainer.nextSibling);
+            let nc = new CI360Viewer(
+                newContainer,
+                false,
+                false,
+                function () {
+                    // Aplicar fade in al nuevo contenedor
+                    requestAnimationFrame(function () {
+                        newContainer.style.opacity = 1;
+                    });
 
-            // Aplicar fade in al nuevo contenedor
-            requestAnimationFrame(function () {
-                newContainer.style.opacity = 1;
-            });
-
-            // Esperar a que el nuevo contenedor se haya desvanecido completamente antes de ocultar el antiguo
-            setTimeout(function () {
-                // Aplicar fade out al contenedor antiguo
-                oldContainer.classList.add("fade-container");
-                oldContainer.style.transition = "opacity 500ms";
-                oldContainer.style.opacity = 0;
-                // Esperar medio segundo y luego eliminar el antiguo contenedor y su innerBox
-                setTimeout(function () {
-                    if (oldContainer.parentNode) {
-                        oldContainer.parentNode.removeChild(oldContainer);
-                    }
-                    newContainer.style.position = "relative";
-                    newContainer.style.zIndex = "";
-                    this.transitionInProgress = false;
-                });
-            }, 500); // Esperar a que el nuevo contenedor haya completado su fade in
+                    // Esperar a que el nuevo contenedor se haya desvanecido completamente antes de ocultar el antiguo
+                    setTimeout(function () {
+                        oldContainer.style.opacity = 0;
+                        // Esperar medio segundo y luego eliminar el antiguo contenedor y su innerBox
+                        setTimeout(function () {
+                            oldContainer.parentNode.removeChild(oldContainer);
+                            newContainer.style.position = "relative";
+                            newContainer.style.zIndex = "";
+                        });
+                    }, 500); // Esperar a que el nuevo contenedor haya completado su fade in
+                }
+            );
 
             // Reemplazar en la lista de visualizadores
-            return viewers.splice(viewIndex, 1, new CI360Viewer(newContainer));
+            return viewers.splice(viewIndex, 1, nc);
         }
 
         container.style.position = 'relative';
@@ -1537,6 +1532,8 @@ class CI360Viewer {
         }
 
         this.attachEvents(draggable, swipeable, keys);
+
+        document.onresize
     }
 }
 
