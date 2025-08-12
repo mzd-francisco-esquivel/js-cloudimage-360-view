@@ -7,7 +7,7 @@
     height: 95%;
     flex-direction: column;
     align-items: center;
-    z-index: 101;
+    z-index: auto;
 }
 
 .cloudimage-360-magnifier-icon {
@@ -86,8 +86,9 @@
 
 .cloudimage-360-view-360-circle {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: 50%;
+    right: 50%;
+    transform: translate(-50%, 0);
     width: 80%;
     height: auto;
     margin: auto;
@@ -245,6 +246,6 @@
     top: 50%;
 }
 
-.cloudimage-360.fade-container {
+.cloudimage-360 {
     transition: opacity 500ms ease-in-out;
 }

@@ -4,15 +4,13 @@ import { loadImageAsPromise } from './load-image-as-promise';
 export const loadImagesRelativeToContainerSize = (imagesSrcs, cb, index = 0) => {
   const imageSrc = imagesSrcs[index];
 
-  if (index > (imagesSrcs.length - 1)) return;
+  imagesSrcs.forEach(function (imageSrc, index) {
+    const image = new Image();
+    image.src = imageSrc;
 
-  const imageLoadCallback = (image) => {
-    const _index = index + 1;
+    const onImageLoad = () => cb(image, index);
 
-
-    cb(image, index);
-    loadImagesRelativeToContainerSize(imagesSrcs, cb, _index);
-  }
-
-  loadImageAsPromise(imageSrc, imageLoadCallback);
+    image.onload = onImageLoad
+    image.onerror = onImageLoad
+  });
 };
